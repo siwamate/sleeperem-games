@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
   <style>
 
     /* UNIFIED APP CONTAINER (CAT BALL + CAT FARM SPA) */
@@ -635,6 +635,30 @@
       transition: all 0.15s;
     }
     .fb-login-btn:active { transform: scale(0.96); }
+    /* Sign-in choices: one button per provider (greyed until switched on in Supabase) + email */
+    .login-providers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #login-modal .modal-card { max-height: 100%; overflow-y: auto; box-sizing: border-box; }
+    .login-btn {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12);
+      color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: transform 0.15s;
+    }
+    .login-btn svg { width: 16px; height: 16px; flex: none; }
+    .login-btn:active { transform: scale(0.96); }
+    .login-btn:disabled { opacity: 0.4; cursor: default; transform: none; }
+    .login-btn small { font-size: 9px; font-weight: 600; opacity: 0.8; }
+    .login-or { display: flex; align-items: center; gap: 8px; color: #64748b; font-size: 11px; margin: 12px 0 8px; }
+    .login-or::before, .login-or::after { content: ""; flex: 1; height: 1px; background: #334155; }
+    .login-input {
+      width: 100%; box-sizing: border-box; padding: 9px 11px; margin-bottom: 7px; border-radius: 10px;
+      border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 13px;
+    }
+    .login-row { display: flex; gap: 8px; }
+    .login-row button {
+      flex: 1; padding: 9px; border: none; border-radius: 10px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .login-link { background: none; border: none; color: #94a3b8; font-size: 11px; text-decoration: underline; cursor: pointer; margin-top: 6px; }
+    .login-note { font-size: 11px; color: #fbbf24; line-height: 1.45; min-height: 0; margin-top: 6px; }
 
     /* Header Bar */
     .header {
@@ -4653,22 +4677,40 @@
     </div>
 
     <!-- Shared modals (app-layout level: usable from both Cat Ball and Farm views) -->
-    <!-- Facebook Login & User Profile Modal -->
+    <!-- Login & User Profile Modal -->
     <div id="login-modal">
       <div class="modal-card">
         <button class="modal-close-x" onclick="closeLoginModal()" title="ปิด">✕</button>
         <div id="modal-guest-view">
           <div class="login-gate-msg" id="login-gate-msg">🔒 ตอนนี้ดูห้องแมวได้อย่างเดียว — เข้าสู่ระบบเพื่อเลี้ยง ซื้อ และบันทึกข้อมูลกับบัญชี • ล็อกอินครั้งแรกรับน้องแมวฟรี 1 ตัว!</div>
-          <div style="font-size: 44px; margin-bottom: 6px;">🐱✨</div>
+          <div style="font-size: 38px; margin-bottom: 4px;">🐱✨</div>
           <h3 style="font-size: 18px; font-weight: 700; color: #fbbf24; margin-bottom: 4px;">บันทึกสถิติคะแนน</h3>
-          <p style="font-size: 12px; color: #cbd5e1; line-height: 1.5; margin-bottom: 14px;">
-            เข้าสู่ระบบด้วย Facebook เพื่อบันทึกคะแนนสูงสุด ชิงอันดับบน <b>Leaderboard</b> และรับสิทธิ์ดูแลฟาร์มแมว!
+          <p style="font-size: 12px; color: #cbd5e1; line-height: 1.5; margin-bottom: 12px;">
+            เข้าสู่ระบบเพื่อบันทึกคะแนนสูงสุด ชิงอันดับบน <b>Leaderboard</b> และรับสิทธิ์ดูแลฟาร์มแมว!
           </p>
 
-          <button class="fb-login-btn" onclick="loginWithFacebook()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-            เข้าสู่ระบบด้วย Facebook
-          </button>
+          <!-- filled by renderLoginProviders() -->
+          <div class="login-providers" id="login-providers"></div>
+
+          <div class="login-or">หรือใช้อีเมล ไม่ต้องผูกบัญชีอื่น</div>
+          <input class="login-input" id="login-email" type="email" autocomplete="email" placeholder="อีเมล">
+          <input class="login-input" id="login-password" type="password" autocomplete="current-password" minlength="8" placeholder="รหัสผ่าน (8 ตัวขึ้นไป อะไรก็ได้)">
+          <input class="login-input" id="login-name" type="text" maxlength="40" autocomplete="nickname" placeholder="ชื่อในเกม (ตอนสมัคร ไม่ใส่ก็ได้)">
+          <div class="login-row">
+            <button onclick="emailLogin('signin')" style="background:#0284c7; color:#fff;">เข้าสู่ระบบ</button>
+            <button onclick="emailLogin('signup')" style="background:#334155; color:#f8fafc;">สมัครใหม่</button>
+          </div>
+          <button class="login-link" onclick="emailLogin('reset')">ลืมรหัสผ่าน?</button>
+          <div class="login-note" id="login-note"></div>
+        </div>
+
+        <!-- Shown after the "reset password" email link brings the player back -->
+        <div id="modal-reset-view" style="display:none;">
+          <div style="font-size: 38px; margin-bottom: 4px;">🔑</div>
+          <h3 style="font-size: 17px; font-weight: 700; color: #fbbf24; margin-bottom: 10px;">ตั้งรหัสผ่านใหม่</h3>
+          <input class="login-input" id="login-new-password" type="password" autocomplete="new-password" minlength="8" placeholder="รหัสผ่านใหม่ (8 ตัวขึ้นไป)">
+          <div class="login-row"><button onclick="saveNewPassword()" style="background:#0284c7; color:#fff;">บันทึกรหัสใหม่</button></div>
+          <div class="login-note" id="login-reset-note"></div>
         </div>
 
         <div id="modal-user-view" style="display:none;">
@@ -4680,7 +4722,7 @@
             👑 เจ้าของฟาร์ม (Farm Owner)
           </div>
 
-          <p id="modal-user-status" style="font-size: 11px; color: #34d399; margin-bottom: 14px;">● เชื่อมต่อ Facebook แล้ว</p>
+          <p id="modal-user-status" style="font-size: 11px; color: #34d399; margin-bottom: 14px;">● เข้าสู่ระบบแล้ว</p>
 
           <div style="background:#0f172a; padding:12px; border-radius:14px; border:1px solid #334155; margin-bottom:14px;">
             <div style="font-size:11px; color:#94a3b8;">สถิติสูงสุดของคุณ</div>
@@ -4691,7 +4733,7 @@
             <span>🏆</span> เปิดดูตารางอันดับ (Leaderboard)
           </button>
 
-          <button onclick="logoutFacebook()" style="width:100%; padding:9px; background:#334155; border:none; border-radius:12px; color:#f87171; font-size:12px; font-weight:600; cursor:pointer;">
+          <button onclick="logoutAccount()" style="width:100%; padding:9px; background:#334155; border:none; border-radius:12px; color:#f87171; font-size:12px; font-weight:600; cursor:pointer;">
             ออกจากระบบ (Logout)
           </button>
         </div>
@@ -4831,7 +4873,7 @@
           </div>
           <div class="plaque-tag-body">
             <span class="icon">🏆</span>
-            <span class="text" id="plaque-owner-text">Kanel</span>
+            <span class="text" id="plaque-owner-text">Sleeperem Farm</span>
           </div>
         </div>
 
@@ -5335,7 +5377,8 @@
         // Migration fallback from un-prefixed legacy key
         const legacyVal = localStorage.getItem("sleeperem_" + key);
         if (legacyVal !== null) {
-          localStorage.setItem(STORAGE_PREFIX + key, legacyVal);
+          // Migration is best effort. A full quota still permits reads.
+          try { localStorage.setItem(STORAGE_PREFIX + key, legacyVal); } catch (e) {}
           return legacyVal;
         }
       } catch(e) {}
@@ -5444,6 +5487,11 @@
     function escapeHtml(text) {
       return String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     }
+    // A picture address that comes from an account is that user's own text, and the leaderboard shows it to
+    // everyone: only https, and escaped before it goes into HTML
+    function safeImgUrl(url) {
+      return /^https:\/\//i.test(String(url || '')) ? escapeHtml(url) : '';
+    }
     function coinHTML(text) {
       return escapeHtml(text).replace(/🪙/g, '<i class="rem-coin" aria-label="REM"></i>');
     }
@@ -5452,9 +5500,9 @@
     function applyUserSession(session) {
       if (session && session.user) {
         const u = session.user;
-        const name = u.user_metadata?.full_name || u.user_metadata?.name || u.name || "ทาสแมว Facebook";
+        const name = u.user_metadata?.full_name || u.user_metadata?.name || u.name || "ทาสแมว";
         const avatar = u.user_metadata?.avatar_url || u.user_metadata?.picture || u.avatar;
-        currentUser = { id: u.id, name, avatar, user_metadata: u.user_metadata, email: u.email };
+        currentUser = { id: u.id, name, avatar, user_metadata: u.user_metadata, email: u.email, provider: u.app_metadata?.steam_id ? 'steam' : (u.app_metadata?.provider || 'email') }; // Steam users sign in through a magic link, so their provider reads "email"
         if (syncFarmWithAccount(u)) return; // reloading with this account's saved farm
         updateUserUI(currentUser);
         refreshGuestMode();
@@ -5480,14 +5528,14 @@
     }
 
     function updateUserUI(user) {
-      const isOwner = user ? isKanelNotarry(user) : false;
+      const isOwner = user ? isFarmOwner(user) : false;
 
       // 1. Cat Ball View: Bottom Action Bar Profile Badge
       const nameElem = document.getElementById("user-name");
       const avatarElem = document.getElementById("user-avatar");
       if (nameElem) {
         if (user) {
-          nameElem.innerText = isOwner ? "👑 Kanel" : (user.name ? user.name.split(" ")[0] : "ผู้เล่น");
+          nameElem.innerText = (isOwner ? "👑 " : "") + (user.name ? user.name.split(" ")[0] : "ผู้เล่น");
           nameElem.style.color = isOwner ? "#fbbf24" : "#38bdf8";
         } else {
           nameElem.innerText = "Guest";
@@ -5496,7 +5544,7 @@
       }
       if (avatarElem) {
         if (user && user.avatar) {
-          avatarElem.innerHTML = `<img src="${user.avatar}" style="width:20px;height:20px;border-radius:50%;object-fit:cover;border:1.5px solid ${isOwner ? '#fbbf24' : '#38bdf8'}; display:block;">`;
+          avatarElem.innerHTML = `<img src="${safeImgUrl(user.avatar)}" style="width:20px;height:20px;border-radius:50%;object-fit:cover;border:1.5px solid ${isOwner ? '#fbbf24' : '#38bdf8'}; display:block;">`;
         } else {
           avatarElem.innerHTML = user ? (isOwner ? "👑" : "🐱") : "👤";
         }
@@ -5508,11 +5556,11 @@
       const farmIcon = document.getElementById("farm-user-icon");
       if (farmPill) {
         farmPill.className = isOwner ? "header-user-badge is-owner" : "header-user-badge";
-        farmPill.title = user ? (isOwner ? "คุณ Kanel Notarry (เจ้าของฟาร์ม)" : user.name) : "คลิกเพื่อจัดการบัญชีผู้ใช้";
+        farmPill.title = user ? (isOwner ? `${user.name} (เจ้าของฟาร์ม)` : user.name) : "คลิกเพื่อจัดการบัญชีผู้ใช้";
       }
       if (farmName) {
         if (user) {
-          farmName.innerText = isOwner ? "👑 Kanel (เจ้าของ)" : (user.name ? user.name.split(" ")[0] : "ผู้มาเยือน");
+          farmName.innerText = (isOwner ? "👑 " : "") + (user.name ? user.name.split(" ")[0] : "ผู้มาเยือน");
           farmName.style.color = isOwner ? "#fbbf24" : "#38bdf8";
         } else {
           farmName.innerText = "เข้าสู่ระบบ";
@@ -5521,7 +5569,7 @@
       }
       if (farmIcon) {
         if (user && user.avatar) {
-          farmIcon.innerHTML = `<img src="${user.avatar}" class="user-avatar-img" style="border:1.5px solid ${isOwner ? '#fbbf24' : '#38bdf8'};">`;
+          farmIcon.innerHTML = `<img src="${safeImgUrl(user.avatar)}" class="user-avatar-img" style="border:1.5px solid ${isOwner ? '#fbbf24' : '#38bdf8'};">`;
         } else {
           farmIcon.innerHTML = user ? (isOwner ? "👑" : "🐱") : "👤";
         }
@@ -5530,11 +5578,11 @@
       // 3. Mini Leaderboard Plaque in Farm
       const plaque = document.getElementById("plaque-owner-text");
       if (plaque) {
-        plaque.innerText = isOwner ? "Kanel (เจ้าของฟาร์ม)" : "Sleeperem Farm";
+        plaque.innerText = isOwner ? "เจ้าของฟาร์ม" : "Sleeperem Farm";
       }
     }
 
-    async function logoutFacebook() {
+    async function logoutAccount() {
       const client = getSupabase();
       // The farm belongs to the account: save it there, then clear this device's copy
       if (farmCloudReady) await pushFarmToCloud();
@@ -6151,7 +6199,9 @@
 
     // Game Variables
     let score = 0;
-    let bestScore = parseInt(localStorage.getItem("sleeperem_best") || "0");
+    // through the storage helpers: a bare localStorage call here throws where storage is blocked (a game
+    // portal's iframe, private browsing) and the game never starts
+    let bestScore = parseInt(getStorageItem('best', '0'), 10) || 0;
     let moonShakesLeft = GAMEPLAY.shakesPerGame;
     let shakeLowGravity = 0;   // seconds of low gravity left after a shake
     let shakeGrace = 0;        // seconds the overflow countdown stays paused after a shake
@@ -7132,17 +7182,12 @@
 
 
     let currentUser = null;
-    const KANEL_NOTARRY_UUID = "087bafcd-0191-419f-8a39-bd834eb323f2";
+    // The farm owner's account id. Only the id decides: a name or an email can be chosen by anyone, and the
+    // owner's real name does not belong in a page everyone can read (brand privacy rule).
+    const OWNER_UUID = "087bafcd-0191-419f-8a39-bd834eb323f2";
 
-    function isKanelNotarry(user) {
-      if (!user) return false;
-      const id = user.id || "";
-      const meta = user.user_metadata || {};
-      const name = (meta.full_name || meta.name || user.name || "").toLowerCase();
-      const email = (user.email || "").toLowerCase();
-      return id === KANEL_NOTARRY_UUID ||
-             (name.includes("kanel") && name.includes("notarry")) ||
-             email.includes("notarry");
+    function isFarmOwner(user) {
+      return !!user && user.id === OWNER_UUID;
     }
 
     /* dev tools removed */
@@ -7169,22 +7214,27 @@
       if (currentUser) {
         guestView.style.display = "none";
         userView.style.display = "block";
-        const isOwner = isKanelNotarry(currentUser);
+        const isOwner = isFarmOwner(currentUser);
         document.getElementById("modal-user-name").innerText = isOwner ? `${currentUser.name} 👑` : currentUser.name;
         document.getElementById("modal-high-score").innerText = bestScore.toLocaleString();
         
         const ownerTag = document.getElementById("owner-badge-tag");
         if (ownerTag) ownerTag.style.display = isOwner ? "block" : "none";
 
+        const viaLabel = (LOGIN_PROVIDERS.find(p => p.id === currentUser.provider) || {}).label || 'อีเมล';
+        document.getElementById("modal-user-status").innerText = `● เข้าสู่ระบบด้วย ${viaLabel} แล้ว`;
+
         if (currentUser.avatar) {
-          document.getElementById("modal-user-avatar-wrap").innerHTML = `<img src="${currentUser.avatar}" style="width:64px;height:64px;border-radius:50%;border:2.5px solid ${isOwner ? '#fbbf24' : '#38bdf8'};object-fit:cover;">`;
+          document.getElementById("modal-user-avatar-wrap").innerHTML = `<img src="${safeImgUrl(currentUser.avatar)}" style="width:64px;height:64px;border-radius:50%;border:2.5px solid ${isOwner ? '#fbbf24' : '#38bdf8'};object-fit:cover;">`;
         } else {
           document.getElementById("modal-user-avatar-wrap").innerHTML = `<span style="font-size:48px;">${isOwner ? '👑' : '🐱'}</span>`;
         }
       } else {
         guestView.style.display = "block";
         userView.style.display = "none";
+        renderLoginProviders();
       }
+      document.getElementById("modal-reset-view").style.display = "none";
       document.getElementById("login-modal").style.display = "flex";
     }
 
@@ -7193,11 +7243,14 @@
       const msg = document.getElementById('login-gate-msg');
       if (msg) msg.style.display = 'none';
       pendingFarmEntry = false;
+      try { sessionStorage.removeItem('sleeperem_pw_reset'); } catch (e) {} // closed the "new password" form
     }
 
     // Supabase Live Client Initialization
     const SUPABASE_URL = "https://hcwryoufmklgefajfhzq.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_OHGsfx4tr9sTRrXUVp3PHA_ucrWKN4A";
+    // Read before the Supabase client consumes the URL: back from a "reset password" email?
+    const PW_RECOVERY_RETURN = /(^|[#&])type=recovery(&|$)/.test(window.location.hash);
     let supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
@@ -7311,30 +7364,157 @@
       if (document.visibilityState === 'hidden' && farmCloudTimer) pushFarmToCloud();
     });
 
-    // Facebook Login via Supabase Function
-    async function loginWithFacebook() {
-      const client = getSupabase();
-      if (!client) {
-        alert("กำลังโหลดระบบ Supabase กรุณาลองใหม่อีกครั้ง");
-        return;
-      }
-      try {
-        try { sessionStorage.setItem('sleeperem_return_view', pendingFarmEntry ? 'farm' : currentView); } catch (e) {}
-        const { data, error } = await client.auth.signInWithOAuth({
-          provider: 'facebook',
-          options: {
-            redirectTo: window.location.origin + window.location.pathname
-          }
-        });
-        if (error) {
-          alert("Facebook Login แจ้งเตือน: " + error.message);
-        }
-      } catch (err) {
-        console.error("Facebook login error:", err);
+    /* ==========================================================================
+       SIGN-IN CHOICES (Supabase Auth)
+       Google / Microsoft (azure) / Apple / Facebook are Supabase's own providers, Epic Games is a
+       Supabase custom OIDC provider ("custom:epic"), Steam goes through our edge function
+       supabase/functions/steam-login (Steam only speaks OpenID 2.0). A button stays greyed until its
+       provider is switched on in Supabase (read from /auth/v1/settings), so turning one on needs no deploy.
+       Email + password (8+ characters, nothing else required) with a confirmation email is for players
+       who do not want to link another account.
+       ========================================================================== */
+    const LOGIN_PROVIDERS = [
+      { id: 'google', label: 'Google', bg: '#ffffff', fg: '#1f2937', icon: '<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg>' },
+      { id: 'azure', label: 'Microsoft', bg: '#2f2f2f', fg: '#fff', scopes: 'email', icon: '<svg viewBox="0 0 24 24"><path fill="#F25022" d="M1 1h10.5v10.5H1z"/><path fill="#7FBA00" d="M12.5 1H23v10.5H12.5z"/><path fill="#00A4EF" d="M1 12.5h10.5V23H1z"/><path fill="#FFB900" d="M12.5 12.5H23V23H12.5z"/></svg>' },
+      { id: 'apple', label: 'Apple', bg: '#000000', fg: '#fff', icon: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>' },
+      { id: 'facebook', label: 'Facebook', bg: '#1877f2', fg: '#fff', icon: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>' },
+      { id: 'steam', label: 'Steam', bg: '#171a21', fg: '#fff', icon: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z"/></svg>' },
+      { id: 'custom:epic', label: 'Epic Games', bg: '#2a2a2a', fg: '#fff', icon: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.537 0C2.165 0 1.66.506 1.66 1.879V18.44a4.262 4.262 0 00.02.433c.031.3.037.59.316.92.027.033.311.245.311.245.153.075.258.13.43.2l8.335 3.491c.433.199.614.276.928.27h.002c.314.006.495-.071.928-.27l8.335-3.492c.172-.07.277-.124.43-.2 0 0 .284-.211.311-.243.28-.33.285-.621.316-.92a4.261 4.261 0 00.02-.434V1.879c0-1.373-.506-1.88-1.878-1.88zm13.366 3.11h.68c1.138 0 1.688.553 1.688 1.696v1.88h-1.374v-1.8c0-.369-.17-.54-.523-.54h-.235c-.367 0-.537.17-.537.539v5.81c0 .369.17.54.537.54h.262c.353 0 .523-.171.523-.54V8.619h1.373v2.143c0 1.144-.562 1.71-1.7 1.71h-.694c-1.138 0-1.7-.566-1.7-1.71V4.82c0-1.144.562-1.709 1.7-1.709zm-12.186.08h3.114v1.274H6.117v2.603h1.648v1.275H6.117v2.774h1.74v1.275h-3.14zm3.816 0h2.198c1.138 0 1.7.564 1.7 1.708v2.445c0 1.144-.562 1.71-1.7 1.71h-.799v3.338h-1.4zm4.53 0h1.4v9.201h-1.4zm-3.13 1.235v3.392h.575c.354 0 .523-.171.523-.54V4.965c0-.368-.17-.54-.523-.54zm-3.74 10.147a1.708 1.708 0 01.591.108 1.745 1.745 0 01.49.299l-.452.546a1.247 1.247 0 00-.308-.195.91.91 0 00-.363-.068.658.658 0 00-.28.06.703.703 0 00-.224.163.783.783 0 00-.151.243.799.799 0 00-.056.299v.008a.852.852 0 00.056.31.7.7 0 00.157.245.736.736 0 00.238.16.774.774 0 00.303.058.79.79 0 00.445-.116v-.339h-.548v-.565H7.37v1.255a2.019 2.019 0 01-.524.307 1.789 1.789 0 01-.683.123 1.642 1.642 0 01-.602-.107 1.46 1.46 0 01-.478-.3 1.371 1.371 0 01-.318-.455 1.438 1.438 0 01-.115-.58v-.008a1.426 1.426 0 01.113-.57 1.449 1.449 0 01.312-.46 1.418 1.418 0 01.474-.309 1.58 1.58 0 01.598-.111 1.708 1.708 0 01.045 0zm11.963.008a2.006 2.006 0 01.612.094 1.61 1.61 0 01.507.277l-.386.546a1.562 1.562 0 00-.39-.205 1.178 1.178 0 00-.388-.07.347.347 0 00-.208.052.154.154 0 00-.07.127v.008a.158.158 0 00.022.084.198.198 0 00.076.066.831.831 0 00.147.06c.062.02.14.04.236.061a3.389 3.389 0 01.43.122 1.292 1.292 0 01.328.17.678.678 0 01.207.24.739.739 0 01.071.337v.008a.865.865 0 01-.081.382.82.82 0 01-.229.285 1.032 1.032 0 01-.353.18 1.606 1.606 0 01-.46.061 2.16 2.16 0 01-.71-.116 1.718 1.718 0 01-.593-.346l.43-.514c.277.223.578.335.9.335a.457.457 0 00.236-.05.157.157 0 00.082-.142v-.008a.15.15 0 00-.02-.077.204.204 0 00-.073-.066.753.753 0 00-.143-.062 2.45 2.45 0 00-.233-.062 5.036 5.036 0 01-.413-.113 1.26 1.26 0 01-.331-.16.72.72 0 01-.222-.243.73.73 0 01-.082-.36v-.008a.863.863 0 01.074-.359.794.794 0 01.214-.283 1.007 1.007 0 01.34-.185 1.423 1.423 0 01.448-.066 2.006 2.006 0 01.025 0zm-9.358.025h.742l1.183 2.81h-.825l-.203-.499H8.623l-.198.498h-.81zm2.197.02h.814l.663 1.08.663-1.08h.814v2.79h-.766v-1.602l-.711 1.091h-.016l-.707-1.083v1.593h-.754zm3.469 0h2.235v.658h-1.473v.422h1.334v.61h-1.334v.442h1.493v.658h-2.255zm-5.3.897l-.315.793h.624zm-1.145 5.19h8.014l-4.09 1.348z"/></svg>' }
+    ];
+    // Steam is ours (the edge function), so it is always on; the rest follow the Supabase settings
+    const loginReady = { steam: true };
+    let loginSettingsLoaded = false;
+    const SSO_STATE_KEY = 'sleeperem_sso_state';
+    const PW_RESET_KEY = 'sleeperem_pw_reset';
+    const loginRedirect = () => window.location.origin + window.location.pathname;
+
+    function renderLoginProviders() {
+      const box = document.getElementById('login-providers');
+      if (!box) return;
+      box.innerHTML = LOGIN_PROVIDERS.map(p => {
+        const on = !!loginReady[p.id];
+        return `<button class="login-btn" style="background:${p.bg};color:${p.fg};" ${on ? '' : 'disabled title="เร็วๆ นี้"'} onclick="loginWithProvider('${p.id}')">${p.icon}<span>${p.label}${on ? '' : '<br><small>เร็วๆ นี้</small>'}</span></button>`;
+      }).join('');
+      if (!loginSettingsLoaded) {
+        loginSettingsLoaded = true;
+        fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY } })
+          .then(r => r.json())
+          .then(s => { Object.assign(loginReady, s.external || {}, { steam: true }); renderLoginProviders(); })
+          .catch(() => { loginSettingsLoaded = false; });
       }
     }
 
-    // logoutFacebook unified in unifiedSessionScript
+    function loginNote(text, id = 'login-note') {
+      const el = document.getElementById(id);
+      if (el) el.innerText = text || '';
+    }
+
+    function rememberReturnView() {
+      try { sessionStorage.setItem('sleeperem_return_view', pendingFarmEntry ? 'farm' : currentView); } catch (e) {}
+    }
+
+    async function loginWithProvider(id) {
+      const p = LOGIN_PROVIDERS.find(x => x.id === id);
+      const client = getSupabase();
+      if (!p || !loginReady[id]) return;
+      if (!client) { alert("กำลังโหลดระบบ Supabase กรุณาลองใหม่อีกครั้ง"); return; }
+      rememberReturnView();
+      if (id === 'steam') {
+        const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+        try { sessionStorage.setItem(SSO_STATE_KEY, state); } catch (e) {}
+        window.location.href = `${SUPABASE_URL}/functions/v1/steam-login?return_to=${encodeURIComponent(loginRedirect())}&state=${state}`;
+        return;
+      }
+      try {
+        const options = { redirectTo: loginRedirect() };
+        if (p.scopes) options.scopes = p.scopes;
+        const { error } = await client.auth.signInWithOAuth({ provider: id, options });
+        if (error) alert(`เข้าสู่ระบบด้วย ${p.label} ไม่สำเร็จ: ` + error.message);
+      } catch (err) {
+        console.error(`${p.label} login error:`, err);
+      }
+    }
+
+    // Email + password. mode: 'signin' | 'signup' | 'reset' (send a "set a new password" link)
+    async function emailLogin(mode) {
+      const client = getSupabase();
+      if (!client) { alert("กำลังโหลดระบบ Supabase กรุณาลองใหม่อีกครั้ง"); return; }
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { loginNote('ใส่อีเมลให้ถูกก่อนนะ'); return; }
+      try {
+        if (mode === 'reset') {
+          const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: loginRedirect() });
+          loginNote(error ? 'ส่งไม่สำเร็จ: ' + error.message : `ถ้ามีบัญชีนี้ จะได้อีเมลตั้งรหัสใหม่ที่ ${email} นะ`);
+          return;
+        }
+        if (password.length < 8) { loginNote('รหัสผ่านอย่างน้อย 8 ตัว จะเป็นอะไรก็ได้'); return; }
+        if (mode === 'signup') {
+          const name = document.getElementById('login-name').value.trim().slice(0, 40);
+          const { data, error } = await client.auth.signUp({
+            email, password,
+            options: { emailRedirectTo: loginRedirect(), data: name ? { full_name: name } : {} }
+          });
+          if (error) { loginNote('สมัครไม่สำเร็จ: ' + error.message); return; }
+          if (data && data.session) { closeLoginModal(); return; } // confirmation switched off: already in
+          loginNote(`ส่งลิงก์ยืนยันไปที่ ${email} แล้ว กดลิงก์ในอีเมลก็เข้าเกมได้เลย (ไม่เห็นให้ดูในจดหมายขยะ)`);
+          return;
+        }
+        const { error } = await client.auth.signInWithPassword({ email, password });
+        if (!error) { closeLoginModal(); return; }
+        if (error.code === 'email_not_confirmed') {
+          await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: loginRedirect() } });
+          loginNote(`ยังไม่ได้ยืนยันอีเมล ส่งลิงก์ยืนยันไปที่ ${email} ให้ใหม่แล้ว`);
+        } else if (error.code === 'invalid_credentials') {
+          loginNote('อีเมลหรือรหัสผ่านไม่ถูก');
+        } else {
+          loginNote('เข้าสู่ระบบไม่สำเร็จ: ' + error.message);
+        }
+      } catch (err) {
+        console.error('Email login error:', err);
+        loginNote('เชื่อมต่อไม่ได้ ลองใหม่อีกครั้งนะ');
+      }
+    }
+
+    // Back from the "reset password" email: the player is signed in and picks a new password
+    function openPasswordReset() {
+      document.getElementById('modal-guest-view').style.display = 'none';
+      document.getElementById('modal-user-view').style.display = 'none';
+      document.getElementById('modal-reset-view').style.display = 'block';
+      document.getElementById('login-modal').style.display = 'flex';
+    }
+
+    async function saveNewPassword() {
+      const client = getSupabase();
+      const password = document.getElementById('login-new-password').value;
+      if (password.length < 8) { loginNote('รหัสผ่านอย่างน้อย 8 ตัว จะเป็นอะไรก็ได้', 'login-reset-note'); return; }
+      const { error } = client ? await client.auth.updateUser({ password }) : { error: { message: 'Supabase not loaded' } };
+      if (error) { loginNote('บันทึกไม่สำเร็จ: ' + error.message, 'login-reset-note'); return; }
+      try { sessionStorage.removeItem(PW_RESET_KEY); } catch (e) {}
+      closeLoginModal();
+      showToast("🔑", "ตั้งรหัสผ่านใหม่แล้ว");
+    }
+
+    // Back from steam-login: #sso=<token>&state=<nonce> (or #sso_error=<code>). Only a sign-in this tab
+    // started is accepted (state matches), so a link someone sends cannot sign the player into another account.
+    async function finishSsoReturn(client) {
+      const h = new URLSearchParams(window.location.hash.slice(1));
+      const token = h.get('sso');
+      const err = h.get('sso_error');
+      if (!token && !err) return;
+      history.replaceState(null, '', window.location.pathname);
+      let expected = null;
+      try { expected = sessionStorage.getItem(SSO_STATE_KEY); sessionStorage.removeItem(SSO_STATE_KEY); } catch (e) {}
+      if (!expected || h.get('state') !== expected) return;
+      if (err) {
+        if (err !== 'cancelled') alert(`เข้าสู่ระบบด้วย Steam ไม่สำเร็จ (${err}) ลองใหม่อีกครั้งนะ`);
+        return;
+      }
+      const { error } = await client.auth.verifyOtp({ token_hash: token, type: 'magiclink' });
+      if (error) alert('เข้าสู่ระบบด้วย Steam ไม่สำเร็จ: ' + error.message);
+    }
+
+    // logoutAccount unified in unifiedSessionScript
 
     // Handle user session state
     // applyUserSession unified in unifiedSessionScript
@@ -7397,7 +7577,7 @@
 
           const tierConfig = CAT_TIERS[row.highest_tier] || CAT_TIERS[CAT_TIERS.length - 1];
           const tierName = tierConfig ? tierConfig.name : `Tier ${row.highest_tier + 1}`;
-          const avatarSrc = row.avatar_url || "";
+          const avatarSrc = safeImgUrl(row.avatar_url);
           const avatarHtml = avatarSrc
             ? `<img src="${avatarSrc}" class="leaderboard-avatar" onerror="this.onerror=null;this.parentNode.innerHTML='<span class=\'leaderboard-avatar-placeholder\'>🐱</span>';">`
             : `<div class="leaderboard-avatar-placeholder">🐱</div>`;
@@ -7442,7 +7622,7 @@
       // score-val is animated by the rolling counter in updateFx()
       if (score > bestScore) {
         bestScore = score;
-        localStorage.setItem("sleeperem_best", bestScore);
+        setStorageItem('best', bestScore);
       }
       document.getElementById("best-val").innerText = bestScore.toLocaleString();
       updateHighestCatHUD();
@@ -11862,16 +12042,16 @@ class LiveCatActor {
     }
 
     /* ==========================================================================
-       SUPABASE AUTH & KANEL NOTARRY SECURITY (Connected to live Cat Ball project)
+       SUPABASE AUTH & FARM OWNER (Connected to live Cat Ball project)
        ========================================================================== */
     // SUPABASE_URL unified
     // SUPABASE_ANON_KEY unified
     // supabaseClient unified
 
-    // KANEL_NOTARRY_UUID unified
+    // OWNER_UUID unified
     // currentUser unified with catball currentUser
 
-    // isKanelNotarry unified
+    // isFarmOwner unified
 
     // loginWithFacebook unified
 
@@ -11965,13 +12145,21 @@ class LiveCatActor {
       const wantFarm = window.location.hash === '#farm' || returnView === 'farm';
       window.__wantFarm = wantFarm;
 
+      // A password-reset link signs the player in; remember it across the farm reload that may follow
+      if (PW_RECOVERY_RETURN) { try { sessionStorage.setItem(PW_RESET_KEY, '1'); } catch (e) {} }
+
       // Sync initial user state
       const client = getSupabase();
       if (client) {
-        client.auth.getSession().then(({ data: { session } }) => {
-          applyUserSession(session);
-          // Route only after Supabase consumed the #access_token so the login isn't lost
-          if (wantFarm && currentView !== 'farm') switchView('farm');
+        finishSsoReturn(client).catch(e => console.error('Steam sign-in error:', e)).finally(() => {
+          client.auth.getSession().then(({ data: { session } }) => {
+            applyUserSession(session);
+            // Route only after Supabase consumed the #access_token so the login isn't lost
+            if (wantFarm && currentView !== 'farm') switchView('farm');
+            let resetPending = false;
+            try { resetPending = sessionStorage.getItem(PW_RESET_KEY) === '1'; } catch (e) {}
+            if (session && resetPending && !farmReloading) openPasswordReset();
+          });
         });
         client.auth.onAuthStateChange((event, session) => applyUserSession(session));
       } else {
