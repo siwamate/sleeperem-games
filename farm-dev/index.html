@@ -5377,7 +5377,8 @@
         // Migration fallback from un-prefixed legacy key
         const legacyVal = localStorage.getItem("sleeperem_" + key);
         if (legacyVal !== null) {
-          localStorage.setItem(STORAGE_PREFIX + key, legacyVal);
+          // Migration is best effort. A full quota still permits reads.
+          try { localStorage.setItem(STORAGE_PREFIX + key, legacyVal); } catch (e) {}
           return legacyVal;
         }
       } catch(e) {}
