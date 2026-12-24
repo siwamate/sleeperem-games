@@ -4702,6 +4702,7 @@
           </div>
           <button class="login-link" onclick="emailLogin('reset')">ลืมรหัสผ่าน?</button>
           <div class="login-note" id="login-note"></div>
+          <a class="login-link" href="/privacy.html" target="_blank" rel="noopener" style="display:inline-block;">นโยบายความเป็นส่วนตัว</a>
         </div>
 
         <!-- Shown after the "reset password" email link brings the player back -->
@@ -7579,7 +7580,7 @@
           const tierName = tierConfig ? tierConfig.name : `Tier ${row.highest_tier + 1}`;
           const avatarSrc = safeImgUrl(row.avatar_url);
           const avatarHtml = avatarSrc
-            ? `<img src="${avatarSrc}" class="leaderboard-avatar" onerror="this.onerror=null;this.parentNode.innerHTML='<span class=\'leaderboard-avatar-placeholder\'>🐱</span>';">`
+            ? `<img src="${avatarSrc}" class="leaderboard-avatar" onerror="this.parentNode.innerHTML='<div class=&quot;leaderboard-avatar-placeholder&quot;>🐱</div>'">`
             : `<div class="leaderboard-avatar-placeholder">🐱</div>`;
 
           htmlRows += `
